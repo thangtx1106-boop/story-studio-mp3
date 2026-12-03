@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build-ios:
     name: Build StoryStudioMP3.ipa
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       CI: "true"
