@@ -1,0 +1,93 @@
+name: Build iOS IPA (unsigned)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    name: Build StoryStudioMP3.ipa
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      APP_NAME: StoryStudioMP3
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Show toolchain versions
+        run: |
+          node --version
+          npm --version
+          xcodebuild -version
+          pod --version
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Expo prebuild (iOS)
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Build with xcodebuild (no code signing)
+        run: |
+          set -eo pipefail
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme:    $SCHEME"
+          echo "SCHEME=$SCHEME" >> "$GITHUB_ENV"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            clean build
+
+      - name: Package Payload/StoryStudioMP3.app into StoryStudioMP3.ipa
+        run: |
+          set -eo pipefail
+          APP_PATH="ios/build/Build/Products/Release-iphoneos/${SCHEME}.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
+          fi
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "Không tìm thấy file .app sau khi build" >&2
+            exit 1
+          fi
+          echo "App bundle: $APP_PATH"
+          rm -rf Payload "${APP_NAME}.ipa"
+          mkdir -p Payload
+          cp -R "$APP_PATH" "Payload/${APP_NAME}.app"
+          zip -qry "${APP_NAME}.ipa" Payload
+          ls -lh "${APP_NAME}.ipa"
+
+      - name: Upload artifact StoryStudioMP3.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: StoryStudioMP3.ipa
+          path: StoryStudioMP3.ipa
+          if-no-files-found: error
+          retention-days: 30

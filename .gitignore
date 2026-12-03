@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+ios/
+android/
+Payload/
+*.ipa
+npm-debug.*
+*.log
+.DS_Store

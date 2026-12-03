@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "StoryStudioMP3",
+    "slug": "story-studio-mp3",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.storystudio.mp3app",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"],
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "UISupportsDocumentBrowser": true,
+        "NSMicrophoneUsageDescription": "StoryStudioMP3 không ghi âm. Quyền này chỉ được thư viện âm thanh yêu cầu để phát truyện audio ổn định.",
+        "NSPhotoLibraryAddUsageDescription": "StoryStudioMP3 cần quyền này khi bạn chọn lưu hoặc chia sẻ tệp truyện MP3 từ bảng chia sẻ.",
+        "NSPhotoLibraryUsageDescription": "StoryStudioMP3 cần quyền này khi bạn chọn lưu hoặc chia sẻ tệp truyện MP3 từ bảng chia sẻ.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.storystudio.mp3app",
+      "permissions": ["INTERNET", "FOREGROUND_SERVICE", "WAKE_LOCK"]
+    }
+  }
+}
