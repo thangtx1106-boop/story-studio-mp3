@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Component, ErrorInfo, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -6,6 +6,7 @@ import {
   LayoutChangeEvent,
   Platform,
   Pressable,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -14,7 +15,6 @@ import {
   View,
   GestureResponderEvent,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -32,6 +32,7 @@ const CREATE_STORY_ENDPOINT = `${API_BASE_URL}/api/create-story-mp3`;
 const DEMO_MP3_URL = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
 const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 const SEEK_STEP_MS = 10 * 1000;
+const APP_VERSION_LABEL = "1.0.1 (build 2)";
 
 const GENRES = ["Kinh dị", "Ngôn tình", "Kiếm hiệp", "Trinh thám", "Thiếu nhi"] as const;
 const VOICES = ["Nam trầm", "Nữ truyền cảm", "MC tin tức"] as const;
@@ -667,7 +668,7 @@ function StoryStudioScreen() {
   const inputsDisabled = isLoading;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView
         style={styles.flex}
@@ -864,17 +865,112 @@ function StoryStudioScreen() {
           <Text style={styles.footerText}>
             {demoMode ? "Đang ở Demo Mode · Dùng file MP3 mẫu" : `Máy chủ: ${API_BASE_URL}`}
           </Text>
+          <Text style={styles.footerText}>Phiên bản {APP_VERSION_LABEL}</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
+/* ===================== BẮT LỖI TOÀN CỤC ===================== */
+type ErrorListener = (error: Error) => void;
+
+type GlobalErrorUtils = {
+  getGlobalHandler: () => (error: unknown, isFatal?: boolean) => void;
+  setGlobalHandler: (handler: (error: unknown, isFatal?: boolean) => void) => void;
+};
+
+const errorListeners = new Set<ErrorListener>();
+let pendingGlobalError: Error | null = null;
+
+function toError(value: unknown): Error {
+  if (value instanceof Error) {
+    return value;
+  }
+  return new Error(typeof value === "string" ? value : JSON.stringify(value));
+}
+
+const globalErrorUtils = (globalThis as unknown as { ErrorUtils?: GlobalErrorUtils }).ErrorUtils;
+if (globalErrorUtils) {
+  const previousHandler = globalErrorUtils.getGlobalHandler();
+  globalErrorUtils.setGlobalHandler((error: unknown, isFatal?: boolean) => {
+    const normalized = toError(error);
+    if (errorListeners.size > 0) {
+      errorListeners.forEach((listener) => listener(normalized));
+      return;
+    }
+    if (isFatal) {
+      pendingGlobalError = normalized;
+      return;
+    }
+    previousHandler(error, isFatal);
+  });
+}
+
+function ErrorScreen({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={styles.errorCard}>
+          <Ionicons name="bug" size={22} color={COLORS.danger} />
+          <Text style={styles.errorText}>Ứng dụng gặp lỗi khi hiển thị. Hãy chụp màn hình này gửi cho nhà phát triển.</Text>
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{error.name}: {error.message}</Text>
+          <Text style={styles.helperText}>{(error.stack ?? "").slice(0, 2000)}</Text>
+        </View>
+        <Pressable onPress={onRetry} style={styles.primaryButton}>
+          <Text style={styles.primaryButtonText}>Thử lại</Text>
+        </Pressable>
+        <Text style={styles.footerText}>Phiên bản {APP_VERSION_LABEL}</Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+type ErrorBoundaryState = { error: Error | null };
+
+class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { error: pendingGlobalError };
+
+  private readonly listener: ErrorListener = (error) => {
+    this.setState({ error });
+  };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { error };
+  }
+
+  componentDidMount() {
+    errorListeners.add(this.listener);
+  }
+
+  componentWillUnmount() {
+    errorListeners.delete(this.listener);
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Lỗi giao diện:", error, info.componentStack);
+  }
+
+  private readonly handleRetry = () => {
+    pendingGlobalError = null;
+    this.setState({ error: null });
+  };
+
+  render() {
+    if (this.state.error) {
+      return <ErrorScreen error={this.state.error} onRetry={this.handleRetry} />;
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <SafeAreaProvider>
+    <AppErrorBoundary>
       <StoryStudioScreen />
-    </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }
 

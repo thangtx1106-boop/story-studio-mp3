@@ -2,16 +2,18 @@
   "expo": {
     "name": "StoryStudioMP3",
     "slug": "story-studio-mp3",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "com.storystudio.mp3app",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": [
+          "audio"
+        ],
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true,
         "UISupportsDocumentBrowser": true,
@@ -26,7 +28,11 @@
     },
     "android": {
       "package": "com.storystudio.mp3app",
-      "permissions": ["INTERNET", "FOREGROUND_SERVICE", "WAKE_LOCK"]
+      "permissions": [
+        "INTERNET",
+        "FOREGROUND_SERVICE",
+        "WAKE_LOCK"
+      ]
     }
   }
 }
